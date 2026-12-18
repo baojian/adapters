@@ -118,8 +118,8 @@ requires four task rewards of 1 and all 16 instances accepted.
 
 ## Notes & Caveats
 
-Three problem descriptions included a completed timetable. We removed those 
-timetables so the agent had to build its own schedule.
+ 14 source briefs were edited to remove worked answers. 
+ Three of those 14 appeared in the 12-problem parity sample.
 
 - **Pilot-only local dependencies:** the solver image must already exist on the
   Docker host, and its `docker save` archive is copied into each generated task.
