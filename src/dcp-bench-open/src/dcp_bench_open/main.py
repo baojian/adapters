@@ -10,7 +10,7 @@ def main():
     parser.add_argument("--source-dir", type=Path, required=True, help="Expanded pinned v0.3.0 source")
     parser.add_argument("--solver-image-archive", type=Path, help="docker save of dcp-eval/cpmpy_python:v1")
     parser.add_argument("--solver-archive-sha256", help="Expected archive checksum; enables offline generation with --verifier-image")
-    parser.add_argument("--solver-image-id", required=True, help="docker image inspect --format '{{.Id}}' identity")
+    parser.add_argument("--solver-image-id", help="Native Docker configuration digest when supplying your own runtime images")
     parser.add_argument("--agent-base-image", help="Agent solver image from a registry, pinned by manifest digest (repository@sha256:...)")
     parser.add_argument("--docker-binary-image", default="docker:28.2.2-dind")
     parser.add_argument("--verifier-image", help="Use an already prepared shared verifier base image")

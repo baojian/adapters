@@ -19,6 +19,20 @@ UPSTREAM_COMMIT = "3f7e121301e0ea4565e20d8ee0660e799686c194"
 HARBOR_COMMIT = "96c86af3bc6d7e92f21fc771d21273be4714c8e9"
 TEMPLATE = Path(__file__).parent / "task-template"
 PACKAGE = TEMPLATE.parent
+RELEASE_URL = "https://github.com/baojian/DCP-Bench-Open/releases/download/harbor-runtime-v0.3.0-1"
+RELEASE_SOLVER_ID = "sha256:e2a8e21ab8dec3f58e0345e0f5419f89f40c5dd55641b83eeef760c3f4aab67a"
+RELEASE_SOLVER_ARCHIVE = "c7d22d0f757e71329602732d041feaf7406ab8371cea250e4d25ef9c3f976be2"
+RELEASE_ROOTFS = {
+    "solver": "eb3ce2caf7fc393991802bbf4810cdb4d916a0d022927881fa26a4434eadf6d7",
+    "verifier": "0f788a3c79821039058516bd0adbd89a932d94a75df05668c96014e3b2246e4c",
+}
+
+
+def runtime_stage(role, image=None):
+    if image is not None:
+        return f"FROM {image}"
+    template = (PACKAGE / "release-runtime.Dockerfile").read_text().rstrip()
+    return template.format(archive_url=f"{RELEASE_URL}/{role}.rootfs.tar.gz", archive_sha256=RELEASE_ROOTFS[role])
 
 
 def sha256(path):
@@ -84,6 +98,12 @@ def install_tasks(stage, output, names, overwrite):
             target = output / name
             if target.exists() and not overwrite:
                 raise FileExistsError(f"Refusing to overwrite {target}; pass --overwrite")
+        selected = set(names)
+        extras = [p.name for p in output.iterdir() if p.name not in selected and (p / "task.toml").is_file()]
+        if extras:
+            print(f"Warning: {output} also contains {len(extras)} other Harbor task(s). "
+                  f"Harbor will discover those alongside the {len(names)} selected tasks. "
+                  "Use a fresh output directory to run only this selection.", file=sys.stderr)
         for name in names:
             target = output / name
             if target.exists():
@@ -119,7 +139,7 @@ def oracle_source(source, reference):
 
 class DCPBenchOpenAdapter:
     def __init__(self, output_dir: Path, *, source_dir: Path, solver_image_archive: Path | None = None,
-                 solver_image_id: str, limit: int | None = None, overwrite: bool = False,
+                 solver_image_id: str | None = None, limit: int | None = None, overwrite: bool = False,
                  task_ids: list[str] | None = None, control: str = "correct",
                  controls_dir: Path | None = None, docker_binary_image: str = "docker:28.2.2-dind",
                  verifier_image: str | None = None, solver_archive_sha256: str | None = None,
@@ -135,11 +155,17 @@ class DCPBenchOpenAdapter:
         self.docker_binary_image = docker_binary_image
         self.verifier_image = verifier_image
         self.split = split or ("pilot" if controls_dir or control != "correct" else "full")
+        self.use_release = not any((solver_image_archive, verifier_image, agent_base_image, solver_archive_sha256))
 
     def run(self):
-        if self.archive is None and not (self.verifier_image and self.archive_sha256):
+        if self.use_release:
+            if self.image_id is not None and self.image_id != RELEASE_SOLVER_ID:
+                raise ValueError("The release runtime requires the measured native solver configuration")
+            self.image_id = RELEASE_SOLVER_ID
+            self.archive_sha256 = RELEASE_SOLVER_ARCHIVE
+        elif self.archive is None and not (self.verifier_image and self.archive_sha256):
             raise ValueError("Supply a solver archive or a prepared verifier image and solver archive SHA-256")
-        if not re.fullmatch(r"sha256:[0-9a-f]{64}", self.image_id):
+        if not self.image_id or not re.fullmatch(r"sha256:[0-9a-f]{64}", self.image_id):
             raise ValueError("--solver-image-id must be the built native image's SHA-256 identity")
         if self.agent_base_image is not None and not re.fullmatch(
             r"[a-z0-9][a-z0-9.-]*(?::[0-9]+)?(?:/[a-z0-9][a-z0-9._-]*)+@sha256:[0-9a-f]{64}",
@@ -178,9 +204,9 @@ class DCPBenchOpenAdapter:
         archive_hash = sha256(self.archive) if self.archive is not None else self.archive_sha256
         if not re.fullmatch(r"[0-9a-f]{64}", archive_hash) or (self.archive_sha256 and self.archive_sha256 != archive_hash):
             raise ValueError("Invalid or mismatched solver archive SHA-256")
-        if self.verifier_image is None:
+        if not self.use_release and self.verifier_image is None:
             self.verifier_image = prepare_verifier(self.archive, archive_hash, self.image_id, self.docker_binary_image)
-        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9./:@_-]*", self.verifier_image):
+        if self.verifier_image is not None and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9./:@_-]*", self.verifier_image):
             raise ValueError("Invalid verifier image reference")
         self.output_dir.parent.mkdir(parents=True, exist_ok=True)
         names = [name.replace("_", "-") for name in ids]
@@ -219,8 +245,9 @@ class DCPBenchOpenAdapter:
             model = (self.controls_dir / f"{problem}_{suffix}.py").read_text()
         (target / "solution" / "model.py").write_text(model)
         agent_dockerfile = target / "environment" / "Dockerfile"
+        agent_image = None if self.use_release else self.agent_base_image or "dcp-eval/cpmpy_python:v1"
         agent_dockerfile.write_text(agent_dockerfile.read_text().replace(
-            "{agent_base_image}", self.agent_base_image or "dcp-eval/cpmpy_python:v1"))
+            "FROM {agent_base_image}", runtime_stage("solver", agent_image)))
         write_json(target / "environment" / "example.json", example)
         (target / "environment" / "INPUT.md").write_text(public_input_notes(source))
         skill = self.source_dir / "solvers" / "cpmpy_python" / "skills" / "cpmpy-python" / "SKILL.md"
@@ -250,7 +277,8 @@ class DCPBenchOpenAdapter:
         shutil.copy2(self.source_dir / "solvers" / "cpmpy_python" / "metadata.yaml", integration)
         shutil.copy2(self.source_dir / "LICENSE", native / "LICENSE")
         shutil.copy2(self.source_dir / "SOURCES.md", native / "SOURCES.md")
-        dockerfile = (TEMPLATE / "tests" / "Dockerfile").read_text().replace("{verifier_image}", self.verifier_image)
+        dockerfile = (TEMPLATE / "tests" / "Dockerfile").read_text().replace(
+            "FROM {verifier_image}", runtime_stage("verifier", self.verifier_image))
         (target / "tests" / "Dockerfile").write_text(dockerfile)
         manifest = {
             "problem": problem, "control": self.control, "instance_ids": instance_ids,
@@ -264,6 +292,9 @@ class DCPBenchOpenAdapter:
         }
         if self.agent_base_image:
             manifest["agent_base_image"] = self.agent_base_image
+        if self.use_release:
+            manifest["runtime_release"] = RELEASE_URL
+            manifest["runtime_rootfs_sha256"] = RELEASE_ROOTFS
         write_json(target / "tests" / "case.json", manifest)
         if self.split == "pilot":
             write_json(target / "pilot-manifest.json", manifest)

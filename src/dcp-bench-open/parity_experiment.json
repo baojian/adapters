@@ -1,19 +1,21 @@
 [
   {
     "adapter_name": "dcp-bench-open",
-    "agent": "Terminus 2 v2.0.0",
+    "agent": "terminus-2@2.0.0",
     "model": "deepseek/deepseek-v4.1-flash-1017",
     "date": "2026-12-18",
     "adapted_benchmark_size": 164,
     "parity_benchmark_size": 12,
     "number_of_runs": 3,
-    "original_parity_repo": "https://github.com/baojian/DCP-Bench-Open/tree/95dd54befa76b84449202c66b9b889bb8a3540e3",
+    "original_parity_repo": "https://github.com/baojian/DCP-Bench-Open/tree/9228401facbbfe55e613ef690b93db335e34a97e",
     "adapter_pr": [
       "https://github.com/harbor-index/adapters/pull/48"
     ],
-    "dataset_pr": [],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/378"
+    ],
     "parity_pr": [],
-    "notes": "Native v0.3.0 and Harbor 0.27.0 (96c86af3bc6d7e92f21fc771d21273be4714c8e9) used fresh independent sessions, identical public problem inputs, Terminus 2 settings and solver limits. Both request the dated OpenRouter model from DeepInfra FP8 with provider fallbacks off, thinking off, temperature 0.2, 20 turns, 600 seconds and no seed override. Five matched smoke pairs are excluded. Each of three measured passes covers 12 tasks and 46 distinct instances. The primary metric requires every instance of a multi-instance task to pass. Scores are proportions on [0,1]. The single-instance abbots_puzzle pass indicators are [1, 1, 1] (native) and [1, 1, 1] (Harbor). MSE between the two three-run pass rates over the 11 multi-instance problems is 0.050505. The linked benchmark fork contains the original-side runner, 72 per-trial records, six run summaries and the full oracle results in harbor_parity/.",
+    "notes": "Native v0.3.0 and Harbor 0.27.0 (96c86af3bc6d7e92f21fc771d21273be4714c8e9) used fresh independent sessions, identical public problem inputs, Terminus 2 settings and solver limits. Both request the dated OpenRouter model from DeepInfra FP8 with provider fallbacks off, thinking off, temperature 0.2, 20 turns, 600 seconds and no seed override. Five matched smoke pairs are excluded. Each of three measured passes covers 12 tasks and 46 distinct instances. The primary metric requires every instance of a multi-instance task to pass. Scores are proportions on [0,1]. The single-instance abbots_puzzle pass indicators are [1, 1, 1] (native) and [1, 1, 1] (Harbor). MSE between the two three-run pass rates over the 11 multi-instance problems is 0.050505. The linked benchmark fork contains the original-side runner, 72 per-trial records, six run summaries and the full oracle results in harbor_parity/. The attempt ledger verifies setup on all 72 trials, solver archive loading on all 36 Harbor trials, 71 evaluated programs, and one Harbor agent timeout without a program. The measured run preceded the offline-agent configuration.",
     "metrics": [
       {
         "benchmark_name": "DCP-Bench-Open v0.3.0 (Python/CPMpy)",
