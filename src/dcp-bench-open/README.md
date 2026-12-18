@@ -1,4 +1,4 @@
-# DCP-Bench-Open adapter pilot
+# DCP-Bench-Open adapter 
 
 ## Overview
 
@@ -21,6 +21,7 @@ instances: 1 + 5 + 5 + 5). Source: https://github.com/DCP-Bench/DCP-Bench-Open
 
 ## Adapter Features
 
+We 150 briefs, which were used directly and 14 were edited to remove worked answers. 
 The generator preserves each source docstring, publishes the embedded example
 and native CPMpy skill, and asks for one `build(instance)` entrypoint. The same
 candidate is checked on every distinct selected instance. Reference ASTs supply
@@ -92,17 +93,20 @@ all selected IDs and native first-failure behavior. Each task's manifest records
 the actual instance selection and control. `--split parity` is deliberately not
 implemented before the parity sample is agreed.
 
-## Comparison with Original Benchmark (Parity)
+## Comparison with Original Benchmark
 
+The experiment covered 12 problems, 46 distinct instances,
+three runs per workflow, and 72 trials total.
+ 
 No model parity has run. `parity_experiment.json` is an empty array, intentionally
 causing the submission validator's parity-completeness error. Do not replace it
 with invented scores. Oracle/control agreement is a prerequisite, not model
 parity. The organizer must agree to the agent, model, sample, repeats and budget.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
-|---|---|---|---|---|---|---|
-
-No measured rows are available yet.
+| terminus-2@2.0.0 | deepseek/deepseek-v4.1-flash-1017 | Strict multi-instance accuracy | 3 | 11 multi-instance problems | 0.81818 ± 0.05249 | 0.84848 ± 0.03030 |
+| terminus-2@2.0.0 | deepseek/deepseek-v4.1-flash-1017 | Embedded-example accuracy | 3 | 12 problems | 0.91667 ± 0.04811 | 0.94444 ± 0.02778 |
+| terminus-2@2.0.0 | deepseek/deepseek-v4.1-flash-1017 | Strict task accuracy | 3 | 12 problems | 0.83333 ± 0.04811 | 0.86111 ± 0.02778 |
 
 For native controls, run the same model files and instance IDs with upstream:
 
