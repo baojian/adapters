@@ -2,6 +2,8 @@
 
 ## Overview
 
+The full release has 164 problems and 634 distinct instances.
+
 Local four-problem pilot for DCP-Bench-Open v0.3.0, using the unchanged native
 Python/CPMpy evaluator. On November 23, 2026 the local runtime pilot passed:
 native controls 42/42, Harbor oracle 4/4 over 16 distinct instances, and 54/54
@@ -116,7 +118,8 @@ requires four task rewards of 1 and all 16 instances accepted.
 
 ## Notes & Caveats
 
-The full release has 164 problems and 634 distinct instances.
+Three problem descriptions included a completed timetable. We removed those 
+timetables so the agent had to build its own schedule.
 
 - **Pilot-only local dependencies:** the solver image must already exist on the
   Docker host, and its `docker save` archive is copied into each generated task.
