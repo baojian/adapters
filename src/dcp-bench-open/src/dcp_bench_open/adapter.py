@@ -123,12 +123,13 @@ class DCPBenchOpenAdapter:
                  task_ids: list[str] | None = None, control: str = "correct",
                  controls_dir: Path | None = None, docker_binary_image: str = "docker:28.2.2-dind",
                  verifier_image: str | None = None, solver_archive_sha256: str | None = None,
-                 split: str | None = None):
+                 split: str | None = None, agent_base_image: str | None = None):
         self.output_dir = output_dir.resolve()
         self.source_dir = source_dir.resolve()
         self.archive = solver_image_archive.resolve() if solver_image_archive else None
         self.archive_sha256 = solver_archive_sha256
         self.image_id = solver_image_id
+        self.agent_base_image = agent_base_image
         self.limit, self.overwrite, self.task_ids = limit, overwrite, task_ids
         self.control, self.controls_dir = control, controls_dir
         self.docker_binary_image = docker_binary_image
@@ -140,12 +141,25 @@ class DCPBenchOpenAdapter:
             raise ValueError("Supply a solver archive or a prepared verifier image and solver archive SHA-256")
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", self.image_id):
             raise ValueError("--solver-image-id must be the built native image's SHA-256 identity")
+        if self.agent_base_image is not None and not re.fullmatch(
+            r"[a-z0-9][a-z0-9.-]*(?::[0-9]+)?(?:/[a-z0-9][a-z0-9._-]*)+@sha256:[0-9a-f]{64}",
+            self.agent_base_image,
+        ):
+            raise ValueError("--agent-base-image must be a registry repository pinned with @sha256:<digest>")
         pins = json.loads((PACKAGE / "source-pins.json").read_text())
         released = sorted(Path(key).parent.name for key in pins if key.endswith(".cpmpy.py"))
         task_names = [name.replace("_", "-") for name in released]
         if len(released) != 164 or len(set(task_names)) != len(released):
             raise ValueError("Invalid inventory for release v0.3.0")
         eligible = list(PILOT) if self.split == "pilot" else released
+        parity_instances = {}
+        if self.split == "parity":
+            sample = json.loads((PACKAGE / "parity-sample.json").read_text())
+            parity_instances = {p["problem"]: p["instance_ids"] for p in sample["problems"]}
+            eligible = list(parity_instances)
+            if (sample["benchmark_commit"] != UPSTREAM_COMMIT or len(eligible) != len(sample["problems"])
+                    or not set(eligible).issubset(released)):
+                raise ValueError("Parity sample differs from the pinned release inventory")
         ids = self.task_ids or eligible
         ids = [p.replace("-", "_").removeprefix("dcp_bench_open/") for p in ids]
         if len(set(ids)) != len(ids) or not set(ids).issubset(eligible):
@@ -173,13 +187,14 @@ class DCPBenchOpenAdapter:
         with tempfile.TemporaryDirectory(dir=self.output_dir.parent) as staging:
             stage = Path(staging)
             evaluator_files = [Path(path) for path in pins if path.startswith("evaluation/")]
-            total = sum(self._generate(stage, problem, reference, archive_hash, evaluator_files) for problem in ids)
+            total = sum(self._generate(stage, problem, reference, archive_hash, evaluator_files,
+                                       parity_instances.get(problem)) for problem in ids)
             if set(ids) == set(released) and total != 634:
                 raise ValueError(f"Expected 634 distinct instances in v0.3.0, generated {total}")
             install_tasks(stage, self.output_dir, names, self.overwrite)
         print(f"Generated {len(names)} tasks covering {total} distinct instances in {self.output_dir}")
 
-    def _generate(self, stage, problem, reference, archive_hash, evaluator_files):
+    def _generate(self, stage, problem, reference, archive_hash, evaluator_files, expected_instances):
         target = stage / problem.replace("_", "-")
         shutil.copytree(TEMPLATE, target)
         source_path = self.source_dir / "dataset" / problem / f"{problem}.cpmpy.py"
@@ -189,6 +204,8 @@ class DCPBenchOpenAdapter:
         rows = json.loads(source_path.with_name(f"{problem}.json").read_text(encoding="utf-8-sig"))
         available = reference.available_instances(source, rows)
         instance_ids = [i for i, _ in available]
+        if expected_instances is not None and instance_ids != expected_instances:
+            raise ValueError(f"Native instance selection differs from the measured parity sample for {problem}")
         def declared_data(row):
             return reference.canonical({name: row[name] for name in example})
         canonical_ids = {declared_data(row): key for key, row in available}
@@ -201,6 +218,9 @@ class DCPBenchOpenAdapter:
             suffix = "suboptimal_example" if problem == "aircraft_landing" and self.control == "suboptimal" else self.control
             model = (self.controls_dir / f"{problem}_{suffix}.py").read_text()
         (target / "solution" / "model.py").write_text(model)
+        agent_dockerfile = target / "environment" / "Dockerfile"
+        agent_dockerfile.write_text(agent_dockerfile.read_text().replace(
+            "{agent_base_image}", self.agent_base_image or "dcp-eval/cpmpy_python:v1"))
         write_json(target / "environment" / "example.json", example)
         (target / "environment" / "INPUT.md").write_text(public_input_notes(source))
         skill = self.source_dir / "solvers" / "cpmpy_python" / "skills" / "cpmpy-python" / "SKILL.md"
@@ -242,6 +262,8 @@ class DCPBenchOpenAdapter:
             "solver_archive_sha256": archive_hash, "solution_limit": 1,
             "execution_timeout": 60, "reference_timeout": 60, "memory_mb": 2048, "cpus": 1,
         }
+        if self.agent_base_image:
+            manifest["agent_base_image"] = self.agent_base_image
         write_json(target / "tests" / "case.json", manifest)
         if self.split == "pilot":
             write_json(target / "pilot-manifest.json", manifest)

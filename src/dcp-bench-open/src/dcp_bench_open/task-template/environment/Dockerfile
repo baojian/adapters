@@ -1,4 +1,4 @@
-FROM dcp-eval/cpmpy_python:v1
+FROM {agent_base_image}
 ENTRYPOINT []
 WORKDIR /workspace
 COPY example.json INPUT.md CPMPY_SKILL.md /workspace/
