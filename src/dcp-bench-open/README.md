@@ -116,6 +116,8 @@ requires four task rewards of 1 and all 16 instances accepted.
 
 ## Notes & Caveats
 
+The full release has 164 problems and 634 distinct instances.
+
 - **Pilot-only local dependencies:** the solver image must already exist on the
   Docker host, and its `docker save` archive is copied into each generated task.
   These large generated directories belong outside Git. A distributable
