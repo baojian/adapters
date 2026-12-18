@@ -47,6 +47,18 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
+def pinned_build_inputs(context, names, destination):
+    """Give variable files distinct Docker source paths when tasks share a builder."""
+    checks = [f"{sha256(context / name)}  {destination}/{name}" for name in names]
+    key = hashlib.sha256("\n".join(checks).encode()).hexdigest()
+    directory = context / f"inputs-{key}"
+    directory.mkdir()
+    for name in names:
+        shutil.copyfile(context / name, directory / name)
+    arguments = " ".join(f"'{check}'" for check in checks)
+    return f"COPY {directory.name}/ {destination}/\nRUN printf '%s\\n' {arguments} | sha256sum -c -"
+
+
 def public_input_notes(source):
     """The tagged declaration block contains only the public embedded input."""
     lines = source.splitlines()
@@ -246,12 +258,14 @@ class DCPBenchOpenAdapter:
         (target / "solution" / "model.py").write_text(model)
         agent_dockerfile = target / "environment" / "Dockerfile"
         agent_image = None if self.use_release else self.agent_base_image or "dcp-eval/cpmpy_python:v1"
-        agent_dockerfile.write_text(agent_dockerfile.read_text().replace(
-            "FROM {agent_base_image}", runtime_stage("solver", agent_image)))
         write_json(target / "environment" / "example.json", example)
         (target / "environment" / "INPUT.md").write_text(public_input_notes(source))
         skill = self.source_dir / "solvers" / "cpmpy_python" / "skills" / "cpmpy-python" / "SKILL.md"
         shutil.copy2(skill, target / "environment" / "CPMPY_SKILL.md")
+        public_inputs = pinned_build_inputs(agent_dockerfile.parent, ("example.json", "INPUT.md"), "/workspace")
+        agent_dockerfile.write_text(agent_dockerfile.read_text().replace(
+            "FROM {agent_base_image}", runtime_stage("solver", agent_image)).replace(
+            "{public_inputs}", public_inputs))
         reviewed = PACKAGE / "public-briefs" / f"{problem}.md"
         brief = reviewed.read_text().strip() if reviewed.exists() else ast.get_docstring(tree, clean=False).strip()
         outputs = [key.value for key in output.keys]
@@ -277,9 +291,6 @@ class DCPBenchOpenAdapter:
         shutil.copy2(self.source_dir / "solvers" / "cpmpy_python" / "metadata.yaml", integration)
         shutil.copy2(self.source_dir / "LICENSE", native / "LICENSE")
         shutil.copy2(self.source_dir / "SOURCES.md", native / "SOURCES.md")
-        dockerfile = (TEMPLATE / "tests" / "Dockerfile").read_text().replace(
-            "FROM {verifier_image}", runtime_stage("verifier", self.verifier_image))
-        (target / "tests" / "Dockerfile").write_text(dockerfile)
         manifest = {
             "problem": problem, "control": self.control, "instance_ids": instance_ids,
             "source_row_instance_ids": [canonical_ids[declared_data(row)] for row in rows],
@@ -296,6 +307,11 @@ class DCPBenchOpenAdapter:
             manifest["runtime_release"] = RELEASE_URL
             manifest["runtime_rootfs_sha256"] = RELEASE_ROOTFS
         write_json(target / "tests" / "case.json", manifest)
+        verifier_inputs = pinned_build_inputs(target / "tests", ("case.json",), "/tests")
+        verifier_dockerfile = (TEMPLATE / "tests" / "Dockerfile").read_text().replace(
+            "FROM {verifier_image}", runtime_stage("verifier", self.verifier_image)).replace(
+            "{verifier_inputs}", verifier_inputs)
+        (target / "tests" / "Dockerfile").write_text(verifier_dockerfile)
         if self.split == "pilot":
             write_json(target / "pilot-manifest.json", manifest)
         return len(instance_ids)
