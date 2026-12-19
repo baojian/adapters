@@ -1,4 +1,4 @@
-# DCP-Bench-Open adapter 
+# DCP-Bench-Open adapter
 
 ## Overview
 
@@ -71,6 +71,7 @@ harbor run -p datasets/dcp-bench-open-parity -a oracle
 
 # Single-task verification
 harbor run -p datasets/dcp-bench-open/sudoku -a oracle -n 1
+```
 
 Use framework revision `96c86af3bc6d7e92f21fc771d21273be4714c8e9` (0.27.0 source).
 It supports separate verifier artifacts and verifier-specific build definitions.
@@ -157,9 +158,9 @@ The observed score ranges overlap for all three metrics. The mean squared
 error between the native and Harbor per-problem pass rates was 0.050505
 across the 11 multi-instance problems.
 
-- Reproduction instructions for both workflows
-- Individual trial records and experiment summaries
-- Hugging Face parity submission
+- [Reproduction instructions for both workflows](https://github.com/baojian/DCP-Bench-Open/blob/73bdb2f789d31cf2dc2c154b5cf32b792c0fd957/harbor_parity/REPRODUCE.md)
+- [Individual trial records and experiment summaries](https://github.com/baojian/DCP-Bench-Open/tree/73bdb2f789d31cf2dc2c154b5cf32b792c0fd957/harbor_parity/results)
+- [Hugging Face parity submission](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/375)
 
 For native controls, run the same model files and instance IDs with upstream:
 
@@ -177,13 +178,13 @@ task outcome. The full-release oracle achieved a reward of 1.0 on all
 
 ## Notes & Caveats
 
- - We edited 14 of the 164 original problem descriptions to remove worked
+- We edited 14 of the 164 original problem descriptions to remove worked
   answers that could reveal the intended solution. Three of these problems
   appeared in the parity sample. Both workflows used the same edited descriptions.
 - All generated tasks share a verifier runtime containing the solver image
   archive. Each task contains its own evaluation scripts, reference data
   and instance-selection metadata. The generated task directories contain
-  no duplicated solver archives.  
+  no duplicated solver archives.
 - Nested Docker requires privileged verifier containers, which Harbor lint
   reports. There is no host socket mount. Agent and candidate remain
   unprivileged; the candidate runs with upstream network, capability, PID,
@@ -208,7 +209,7 @@ task outcome. The full-release oracle achieved a reward of 1.0 on all
 - The full Docker oracle passed all 164 tasks and 634 distinct instances.
   Daytona compatibility remains unverified, and registry publication
   is pending maintainer approval.
-  
+
 ## Installation / Prerequisites
 
 The adapter requires Linux/amd64, Docker Engine, Docker Compose, Python 3.12
