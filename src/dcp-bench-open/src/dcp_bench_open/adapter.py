@@ -47,6 +47,11 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
+def copy_task_template(template, target):
+    """Keep local test imports from changing the files in published tasks."""
+    shutil.copytree(template, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+
+
 def pinned_build_inputs(context, names, destination):
     """Give variable files distinct Docker source paths when tasks share a builder."""
     checks = [f"{sha256(context / name)}  {destination}/{name}" for name in names]
@@ -234,7 +239,7 @@ class DCPBenchOpenAdapter:
 
     def _generate(self, stage, problem, reference, archive_hash, evaluator_files, expected_instances):
         target = stage / problem.replace("_", "-")
-        shutil.copytree(TEMPLATE, target)
+        copy_task_template(TEMPLATE, target)
         source_path = self.source_dir / "dataset" / problem / f"{problem}.cpmpy.py"
         source = source_path.read_text(encoding="utf-8-sig")
         tree, _, _, output = reference.parse_source(source)
