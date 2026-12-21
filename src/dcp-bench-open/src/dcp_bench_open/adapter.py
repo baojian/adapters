@@ -64,6 +64,15 @@ def pinned_build_inputs(context, names, destination):
     return f"COPY {directory.name}/ {destination}/\nRUN printf '%s\\n' {arguments} | sha256sum -c -"
 
 
+def public_cpmpy_guide(source: str) -> str:
+    """Keep the pinned modeling contract and API notes without the private self-check."""
+    _, title, content = source.partition("\n# CPMpy models for `cpmpy_python`\n")
+    body, check, _ = content.partition("\n## Check your own model before submitting\n")
+    if not title or not check or not body.strip():
+        raise ValueError("Unexpected v0.3.0 CPMpy guide structure")
+    return "# CPMpy models\n\n" + body.strip() + "\n"
+
+
 def public_input_notes(source):
     """The tagged declaration block contains only the public embedded input."""
     lines = source.splitlines()
@@ -266,7 +275,8 @@ class DCPBenchOpenAdapter:
         write_json(target / "environment" / "example.json", example)
         (target / "environment" / "INPUT.md").write_text(public_input_notes(source))
         skill = self.source_dir / "solvers" / "cpmpy_python" / "skills" / "cpmpy-python" / "SKILL.md"
-        shutil.copy2(skill, target / "environment" / "CPMPY_SKILL.md")
+        guide = public_cpmpy_guide(skill.read_text(encoding="utf-8"))
+        (target / "environment" / "CPMPY_SKILL.md").write_text(guide, encoding="utf-8")
         public_inputs = pinned_build_inputs(agent_dockerfile.parent, ("example.json", "INPUT.md"), "/workspace")
         agent_dockerfile.write_text(agent_dockerfile.read_text().replace(
             "FROM {agent_base_image}", runtime_stage("solver", agent_image)).replace(
