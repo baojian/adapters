@@ -40,6 +40,12 @@ class TestRewards(unittest.TestCase):
         self.assertEqual(json.loads((self.logs / "native-result.json").read_text()), result)
         self.assertFalse((self.logs / "reward.txt").exists())
 
+    def test_unscorable_native_results_cannot_become_model_failures(self):
+        for reason in ("reference_error", "infrastructure_error", "unsupported_capability",
+                       "invalid_request", "no_instance_verified", "not_evaluated"):
+            with self.subTest(reason=reason), self.assertRaisesRegex(RuntimeError, reason):
+                self.grader.native_reward({"accepted": False, "reason": reason})
+
     def test_failed_outer_image_check_has_no_reward_even_for_missing_model(self):
         self.inspect.return_value = "wrong-image"
         with self.assertRaisesRegex(RuntimeError, "identity mismatch"):
@@ -57,7 +63,7 @@ class TestRewards(unittest.TestCase):
     def test_native_acceptance_and_rejection(self):
         self.model.touch()
         for accepted, reason, reward in [(True, "accepted", 1), (False, "invalid_solution", 0),
-                                         (False, "execution_timeout", 0)]:
+                                         (False, "execution_timeout", 0), (False, "reference_timeout", 0)]:
             with self.subTest(reason=reason):
                 self.grader.evaluate.return_value = {"accepted": accepted, "reason": reason}
                 self.assertEqual(self.run_grader(), 1 - reward)

@@ -31,7 +31,7 @@ problems with varying numbers of instances.
 
 We used 150 original problem descriptions directly and edited the remaining
 14 to remove worked answers. The agent receives the problem description,
-an embedded example, input-field annotations and the native CPMpy guide.
+an embedded example, input-field annotations and the [CPMpy guide](src/dcp_bench_open/adapter.py#L67-L73).
 
 For each problem, the agent implements a single `build(instance)` function.
 The native evaluator checks the submitted model on every distinct selected
@@ -137,6 +137,18 @@ instances and 7.3% of the full benchmark. Each workflow completed three
 independent runs, resulting in 72 measured trials. Ten preliminary smoke
 trials were excluded from the reported scores.
 
+The sample covers six satisfaction, three minimization and three
+maximization problems, with one to six instances each.
+
+[Deterministic selection and run rule](evidence/parity-selection.json)
+
+> Retain the four already planned pilot IDs in slots 1–4. Add exactly the
+> named slots 5–12 to cover additional structures, all three objective types
+> and instance counts 1, 2, 3, 4, 5 and 6.
+>
+> For each named problem, take **every** distinct instance returned by the
+> pinned native `available_instances()` in its original order.
+
 Both workflows used Terminus 2 v2.0.0 and DeepSeek-V4.1-Flash-1017 through
 OpenRouter with the same provider, temperature, execution limits and
 problem inputs.
@@ -202,10 +214,17 @@ task outcome. The full-release oracle achieved a reward of 1.0 on all
 - No native evaluator modifications, timeout tolerance or scoring substitutions
   are introduced. All source hashes are checked before generation.
 - Both evaluation workflows received identical problem descriptions,
-  embedded examples, input annotations and CPMpy guides across all 12
+  embedded examples, input annotations and [CPMpy guides](src/dcp_bench_open/parity-sample.json) across all 12
   sampled problems.
 - The published tasks disable network access during the agent phase.
-  The measured parity experiments used the earlier network configuration.
+  The [measured parity experiments](parity_experiment.json) used the earlier network configuration.
+- A 16-way build of the first public package verified 162 of 164 tasks. Two
+  verifiers read another task’s case metadata and exited without a reward.
+  The revised Dockerfiles give each variable input a content-specific source
+  path and verify the bytes inside the image. The 24-way repeat passed all
+  164 tasks and 634 distinct instances in 13 min 36 s, with zero exceptions
+  and zero retries.
+  [Per-task verification](evidence/public-package-oracle.json)
 - The full Docker oracle passed all 164 tasks and 634 distinct instances.
   Daytona compatibility remains unverified, and registry publication
   is pending maintainer approval.
